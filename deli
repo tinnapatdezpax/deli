@@ -1,0 +1,1531 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบคัดกรองออเดอร์</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <!-- Added jsPDF for PDF generation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.23/jspdf-autotable.min.js"></script>
+
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            display: flex;
+            height: 100vh;
+            overflow: hidden; /* Prevent body scroll */
+        }
+        .sidebar {
+            width: 280px;
+            min-width: 240px;
+            background: #2c3e50;
+            color: white;
+            padding: 20px;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            border-top-right-radius: 10px;
+            border-bottom-right-radius: 10px;
+            box-shadow: 2px 0 8px rgba(0, 0, 0, 0.2);
+        }
+        .sidebar h2 {
+            font-size: 1.25rem; /* 20px */
+            margin-bottom: 24px;
+            font-weight: 600;
+            text-align: center;
+            color: #ecf0f1;
+        }
+        .sidebar a {
+            display: block;
+            color: #ecf0f1;
+            text-decoration: none;
+            margin: 8px 0;
+            padding: 12px 16px;
+            border-radius: 8px;
+            transition: background 0.2s ease-in-out, transform 0.1s ease-in-out;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .sidebar a:hover {
+            background: #34495e;
+            transform: translateX(5px);
+        }
+        .sidebar a.active {
+            background: #3498db;
+            font-weight: 600;
+            box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.2);
+        }
+        .main-content {
+            flex-grow: 1;
+            padding: 24px;
+            overflow-y: auto;
+            background-color: #f8f9fa;
+        }
+        .drop-zone {
+            border: 2px dashed #a0aec0;
+            padding: 40px;
+            text-align: center;
+            color: #4a5568;
+            border-radius: 12px;
+            cursor: pointer;
+            margin-bottom: 24px;
+            background-color: #ffffff;
+            transition: background-color 0.3s ease-in-out, border-color 0.3s ease-in-out;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        .drop-zone.dragover {
+            background-color: #e2e8f0;
+            border-color: #4299e1;
+        }
+        .card-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+        .order-card {
+            background-color: #ffffff;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+            transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
+            cursor: pointer;
+            border: 1px solid #e2e8f0;
+        }
+        .order-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.15);
+        }
+        .order-card h3 {
+            font-size: 1.125rem; /* 18px */
+            font-weight: 600;
+            color: #2d3748;
+            margin-bottom: 8px;
+        }
+        .order-card p {
+            font-size: 0.9375rem; /* 15px */
+            color: #4a5568;
+        }
+        .modal {
+            display: none; /* Hidden by default */
+            position: fixed; /* Stay in place */
+            z-index: 1000; /* Sit on top */
+            left: 0;
+            top: 0;
+            width: 100%; /* Full width */
+            height: 100%; /* Full height */
+            overflow: auto; /* Enable scroll if needed */
+            background-color: rgba(0,0,0,0.6); /* Black w/ opacity */
+            backdrop-filter: blur(5px); /* Blur background */
+            justify-content: center;
+            align-items: center;
+        }
+        .modal-content {
+            background-color: #fefefe;
+            margin: auto;
+            padding: 30px;
+            border-radius: 12px;
+            width: 90%;
+            max-width: 700px;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.2);
+            position: relative;
+            animation: fadeIn 0.3s ease-out;
+            max-height: 90vh; /* Limit modal height */
+            overflow-y: auto; /* Enable scroll for modal content */
+        }
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        .modal-header h2 {
+            font-size: 1.5rem; /* 24px */
+            font-weight: 700;
+            color: #2d3748;
+        }
+        .close-button {
+            color: #aaa;
+            font-size: 32px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .close-button:hover,
+        .close-button:focus {
+            color: #333;
+        }
+        .modal-body p {
+            margin-bottom: 10px;
+            font-size: 1rem;
+            color: #4a5568;
+        }
+        .modal-body strong {
+            color: #2d3748;
+        }
+        .product-list {
+            margin-top: 20px;
+            border-top: 1px dashed #e2e8f0;
+            padding-top: 20px;
+        }
+        .product-list h3 {
+            font-size: 1.25rem;
+            font-weight: 600;
+            color: #2d3748;
+            margin-bottom: 15px;
+        }
+        .product-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center; /* Vertically align items */
+            padding: 8px 0;
+            border-bottom: 1px dotted #ebf4ff;
+        }
+        .product-item:last-child {
+            border-bottom: none;
+        }
+        .product-item span {
+            color: #4a5568;
+            flex-grow: 1; /* Allow label to take up space */
+        }
+        .product-item input[type="text"] {
+            width: 60px; /* Set a fixed width for the quantity input */
+            padding: 4px 8px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            margin-left: 10px;
+            text-align: center;
+        }
+
+        /* Styles for Drag & Drop Slots */
+        .drop-target-slot {
+            background-color: #e0f2f7; /* Light blue */
+            border: 2px dashed #90cdf4; /* Blue border */
+            border-radius: 8px;
+            padding: 16px;
+            text-align: center;
+            font-weight: 500;
+            color: #2c5282;
+            min-height: 120px; /* Ensure visibility even when empty */
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start; /* Align items to top */
+            transition: background-color 0.2s ease-in-out, border-color 0.2s ease-in-out;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+            position: relative; /* For absolute positioning of dropped cards */
+        }
+        .drop-target-slot.dragover-active {
+            background-color: #bfdbfe; /* Lighter blue on drag over */
+            border-color: #3b82f6; /* Stronger blue border */
+        }
+        .slot-header {
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin-bottom: 10px;
+            color: #2c5282;
+        }
+        .slot-card-container {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-top: 10px;
+        }
+        .slot-card-container .order-card {
+            padding: 10px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+            border-radius: 8px;
+            font-size: 0.9rem;
+            cursor: grab; /* Indicate draggable */
+        }
+        .slot-card-container .order-card h3 {
+            font-size: 1rem;
+            margin-bottom: 4px;
+        }
+        .slot-card-container .order-card p {
+            font-size: 0.8rem;
+        }
+
+        /* Styles for Summary Table */
+        .summary-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+            border-radius: 8px;
+            overflow: hidden; /* Ensures rounded corners apply to content */
+        }
+        .summary-table th, .summary-table td {
+            border: 1px solid #e2e8f0;
+            padding: 12px 15px;
+            text-align: left;
+            font-size: 0.9rem;
+        }
+        .summary-table th {
+            background-color: #edf2f7;
+            font-weight: 600;
+            color: #2d3748;
+            text-transform: uppercase;
+        }
+        .summary-table tbody tr:nth-child(even) {
+            background-color: #f7fafc;
+        }
+        .summary-table tbody tr:hover {
+            background-color: #ebf8ff;
+        }
+        .summary-table a {
+            color: #3182ce;
+            text-decoration: none;
+        }
+        .summary-table a:hover {
+            text-decoration: underline;
+        }
+        .summary-table tbody tr.processed-document {
+            background-color: #d4edda; /* Light green for processed */
+        }
+        .summary-table tbody tr.processed-document:hover {
+            background-color: #c3e6cb; /* Slightly darker green on hover */
+        }
+        .item-list-cell {
+            white-space: pre-wrap; /* Allow wrapping for long text */
+            word-break: break-word;
+        }
+        .item-list-cell div {
+            padding: 2px 0;
+            border-bottom: 1px dotted #e2e8f0;
+        }
+        .item-list-cell div:last-child {
+            border-bottom: none;
+        }
+
+        /* Styles for Credit Summary Cards */
+        .credit-summary-card {
+            background-color: #ffffff;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+            transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
+            cursor: pointer;
+            border: 1px solid #e2e8f0;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            min-height: 120px;
+        }
+        .credit-summary-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.15);
+        }
+        .credit-summary-card h3 {
+            font-size: 1.25rem; /* 20px */
+            font-weight: 600;
+            color: #2d3748;
+            margin-bottom: 8px;
+        }
+        .credit-summary-card p {
+            font-size: 1rem;
+            color: #4a5568;
+        }
+
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Responsive adjustments */
+        @media (max-width: 768px) {
+            body {
+                flex-direction: column;
+            }
+            .sidebar {
+                width: 100%;
+                height: auto;
+                border-radius: 0;
+                padding: 15px;
+                flex-direction: row;
+                justify-content: space-around;
+                flex-wrap: wrap;
+                box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+            }
+            .sidebar h2 {
+                display: none; /* Hide title on small screens */
+            }
+            .sidebar a {
+                margin: 5px;
+                padding: 8px 12px;
+                font-size: 0.875rem;
+                gap: 8px;
+            }
+            .main-content {
+                padding: 15px;
+                flex-grow: 1;
+                overflow-y: auto;
+            }
+            .drop-zone {
+                padding: 25px;
+                margin-bottom: 15px;
+            }
+            .card-container {
+                grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+                gap: 15px;
+            }
+            .modal-content {
+                width: 95%;
+                padding: 20px;
+            }
+            .modal-header h2 {
+                font-size: 1.25rem;
+            }
+            .close-button {
+                font-size: 28px;
+            }
+            .flex-col-lg {
+                flex-direction: column;
+            }
+            .lg\:w-2\/3, .lg\:w-1\/3 {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Sidebar -->
+    <div class="sidebar">
+        <h2>📚 เมนู</h2>
+        <a href="#" onclick="showPage('home')" id="nav-home" class="active">🏠 หน้าแรก</a>
+        <a href="#" onclick="showPage('bkk')" id="nav-bkk">🚚 พื้นที่ส่งกรุงเทพมหานคร</a>
+        <a href="#" onclick="showPage('metro')" id="nav-metro">🚚 พื้นที่ส่งปริมณฑล</a>
+        <a href="#" onclick="showPage('upcountry')" id="nav-upcountry">🚚 พื้นที่ส่งต่างจังหวัด</a>
+        <a href="#" onclick="showPage('credit')" id="nav-credit">📄 สรุปออเดอร์ที่ต้องออกเอกสาร</a>
+        <a href="#" onclick="showPage('delivery')" id="nav-delivery">📦 สรุปออเดอร์ที่ต้องจัดส่ง</a>
+        <a href="#" onclick="showPage('picking')" id="nav-picking">📥 ดาวน์โหลด Picking List</a>
+    </div>
+
+    <!-- Main Content -->
+    <div class="main-content">
+        <!-- Home Page -->
+        <div id="home" class="page">
+            <h2 class="text-3xl font-bold text-gray-800 mb-6">📦 ระบบคัดกรองออเดอร์ (ออฟไลน์)</h2>
+            <div class="drop-zone" id="drop-zone">
+                <p class="text-lg font-medium">📄 ลากไฟล์ .xlsx มาวางที่นี่ หรือคลิกเพื่อเลือก</p>
+                <p class="text-sm text-gray-500 mt-2">รองรับไฟล์ Excel (.xlsx) หรือ CSV เท่านั้น</p>
+            </div>
+
+            <div class="flex flex-wrap gap-4 mb-6 items-center">
+                <label class="block text-gray-700 font-medium">พื้นที่:</label>
+                <select id="area-filter" class="p-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <option value="all">ทั้งหมด</option>
+                    <option value="กรุงเทพ">กรุงเทพฯ</option>
+                    <option value="ปริมณฑล">ปริมณฑล</option>
+                    <option value="ต่างจังหวัด">ต่างจังหวัด</option>
+                </select>
+                <label class="block text-gray-700 font-medium ml-4">เอกสาร:</label>
+                <select id="payment-filter" class="p-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <option value="all">ทั้งหมด</option>
+                    <option value="เครดิต">เครดิต (ต้องออกเอกสาร)</option>
+                    <option value="เงินสด">เงินสด (ไม่ต้องออกเอกสาร)</option>
+                </select>
+                <label class="block text-gray-700 font-medium ml-4">วันที่จัดส่ง (คาดการณ์):</label>
+                <input type="date" id="delivery-date-filter" class="p-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <button onclick="clearFilters()" class="ml-4 px-4 py-2 bg-gray-200 text-gray-700 rounded-md shadow-sm hover:bg-gray-300 focus:outline-none focus:ring-2 focus:ring-gray-400">ล้างตัวกรอง</button>
+            </div>
+            
+            <p id="home-card-count" class="mb-4 text-gray-600 font-semibold"></p>
+            <div id="cards-container" class="card-container">
+                <p class="text-center text-gray-500 col-span-full">กรุณาอัปโหลดไฟล์ .xlsx หรือ CSV เพื่อเริ่มต้น</p>
+            </div>
+        </div>
+
+        <!-- Area-specific Pages with Drag & Drop Slots -->
+        <div id="bkk" class="page hidden">
+            <h2 class="text-3xl font-bold text-gray-800 mb-6">🚚 พื้นที่ส่งกรุงเทพมหานคร</h2>
+            <div class="flex flex-col lg:flex-row gap-6 h-[calc(100vh-160px)]">
+                <div id="bkk-cards-droptarget" class="lg:w-2/3 flex-grow overflow-y-auto p-4 bg-white rounded-lg shadow-md drop-zone-list">
+                    <h3 class="text-xl font-semibold text-gray-700 mb-4">รายการออเดอร์</h3>
+                    <p id="bkk-card-count" class="mb-4 text-gray-600 font-semibold"></p>
+                    <div id="bkk-cards-container" class="card-container"></div>
+                </div>
+                <div class="lg:w-1/3 flex-shrink-0 bg-gray-50 p-4 rounded-lg shadow-md overflow-y-auto">
+                    <h3 class="text-xl font-semibold text-gray-700 mb-4">จัดสรรรถจัดส่ง</h3>
+                    <div id="bkk-slots-container" class="space-y-4"></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="metro" class="page hidden">
+            <h2 class="text-3xl font-bold text-gray-800 mb-6">🚚 พื้นที่ส่งปริมณฑล</h2>
+            <div class="flex flex-col lg:flex-row gap-6 h-[calc(100vh-160px)]">
+                <div id="metro-cards-droptarget" class="lg:w-2/3 flex-grow overflow-y-auto p-4 bg-white rounded-lg shadow-md drop-zone-list">
+                    <h3 class="text-xl font-semibold text-gray-700 mb-4">รายการออเดอร์</h3>
+                    <p id="metro-card-count" class="mb-4 text-gray-600 font-semibold"></p>
+                    <div id="metro-cards-container" class="card-container"></div>
+                </div>
+                <div class="lg:w-1/3 flex-shrink-0 bg-gray-50 p-4 rounded-lg shadow-md overflow-y-auto">
+                    <h3 class="text-xl font-semibold text-gray-700 mb-4">จัดสรรรถจัดส่ง</h3>
+                    <div id="metro-slots-container" class="space-y-4"></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="upcountry" class="page hidden">
+            <h2 class="text-3xl font-bold text-gray-800 mb-6">🚚 พื้นที่ส่งต่างจังหวัด</h2>
+            <div class="flex flex-col lg:flex-row gap-6 h-[calc(100vh-160px)]">
+                <div id="upcountry-cards-droptarget" class="lg:w-2/3 flex-grow overflow-y-auto p-4 bg-white rounded-lg shadow-md drop-zone-list">
+                    <h3 class="text-xl font-semibold text-gray-700 mb-4">รายการออเดอร์</h3>
+                    <p id="upcountry-card-count" class="mb-4 text-gray-600 font-semibold"></p>
+                    <div id="upcountry-cards-container" class="card-container"></div>
+                </div>
+                <div class="lg:w-1/3 flex-shrink-0 bg-gray-50 p-4 rounded-lg shadow-md overflow-y-auto">
+                    <h3 class="text-xl font-semibold text-gray-700 mb-4">จัดสรรรถจัดส่ง</h3>
+                    <div id="upcountry-slots-container" class="space-y-4"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Summary Pages -->
+        <div id="credit" class="page hidden">
+            <h2 class="text-3xl font-bold text-gray-800 mb-6">📄 สรุปออเดอร์ที่ต้องออกเอกสาร</h2>
+            <p id="credit-card-count" class="mb-4 text-gray-600 font-semibold"></p>
+            <div id="credit-summary-cards-container" class="card-container"></div>
+        </div>
+        <div id="delivery" class="page hidden">
+            <h2 class="text-3xl font-bold text-gray-800 mb-6">📦 สรุปออเดอร์ที่ต้องจัดส่ง</h2>
+            <p id="delivery-card-count" class="mb-4 text-gray-600 font-semibold"></p>
+            <div id="delivery-summary-cards-container" class="card-container"></div>
+        </div>
+        <div id="picking" class="page hidden">
+            <h2 class="text-3xl font-bold text-gray-800 mb-6">📥 ดาวน์โหลด Picking List</h2>
+            <div id="picking-list-container" class="space-y-4">
+                 <p class="text-gray-600">ยังไม่มีข้อมูลให้ดาวน์โหลด กรุณาจัดสรรออเดอร์ลงในรถก่อน</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- The Modal for Order Details (general purpose) -->
+    <div id="orderModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="modal-order-number"></h2>
+                <span class="close-button" onclick="closeModal('orderModal')">&times;</span>
+            </div>
+            <div class="modal-body" id="modal-body">
+                <!-- Order details will be loaded here -->
+            </div>
+        </div>
+    </div>
+
+    <!-- The Modal for Credit Summary Details (table view) -->
+    <div id="creditDetailsModal" class="modal">
+        <div class="modal-content max-w-4xl"> <!-- Wider modal for table -->
+            <div class="modal-header">
+                <h2 id="credit-modal-title"></h2>
+                <span class="close-button" onclick="closeModal('creditDetailsModal')">&times;</span>
+            </div>
+            <div class="modal-body" id="credit-modal-body">
+                <!-- Credit summary table will be loaded here -->
+            </div>
+        </div>
+    </div>
+
+    <!-- The Modal for Delivery Summary Details (text view) -->
+    <div id="deliveryDetailsModal" class="modal">
+        <div class="modal-content max-w-2xl"> <!-- Slightly narrower for text view -->
+            <div class="modal-header">
+                <h2 id="delivery-modal-title"></h2>
+                <button onclick="copyDeliveryDetails()" class="ml-4 px-4 py-2 bg-blue-500 text-white rounded-md shadow-sm hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-400">คัดลอกข้อความ</button>
+                <span class="close-button" onclick="closeModal('deliveryDetailsModal')">&times;</span>
+            </div>
+            <div class="modal-body" id="delivery-modal-body">
+                <!-- Delivery summary text details will be loaded here -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Define zip codes for Bangkok and Metro areas
+        const bangkokZip = [
+            "10100", "10110", "10120", "10140", "10150", "10160", "10170",
+            "10200", "10210", "10220", "10230", "10240", "10250", "10260",
+            "10300", "10310", "10320", "10330", "10400", "10500", "10510",
+            "10520", "10530", "10600", "10700", "10800", "1900"
+        ];
+        const metroZip = [
+            "10130", "10270", "10290", "10540", "10560", "11000", "11110",
+            "11120", "11130", "11140", "11150", "12000", "12110", "12120",
+            "12140", "12150", "12160", "12170", "74000", "74110", "74120"
+        ];
+
+        let fullData = []; // Stores all parsed data from the Excel file
+        let groupedOrders = {}; // Stores orders grouped by order number
+        let processedDocuments = JSON.parse(localStorage.getItem('processedDocuments') || '{}');
+        let currentOrdersInDeliveryModal = []; // Global variable to hold current orders being displayed in delivery modal
+
+        // Get DOM elements
+        const dropZone = document.getElementById("drop-zone");
+        const areaFilter = document.getElementById("area-filter");
+        const paymentFilter = document.getElementById("payment-filter");
+        const deliveryDateFilter = document.getElementById("delivery-date-filter");
+        
+        // Event Listeners for file upload
+        dropZone.addEventListener("click", () => {
+            const input = document.createElement("input");
+            input.type = "file";
+            input.accept = ".xlsx, .csv";
+            input.onchange = e => handleFile(e.target.files[0]);
+            input.click();
+        });
+
+        dropZone.addEventListener("dragover", e => {
+            e.preventDefault();
+            dropZone.classList.add("dragover");
+        });
+
+        dropZone.addEventListener("dragleave", () => {
+            dropZone.classList.remove("dragover");
+        });
+
+        dropZone.addEventListener("drop", e => {
+            e.preventDefault();
+            dropZone.classList.remove("dragover");
+            const file = e.dataTransfer.files[0];
+            if (file && (file.name.endsWith(".xlsx") || file.name.endsWith(".csv"))) {
+                handleFile(file);
+            } else {
+                console.error("Invalid file type. Please upload an .xlsx or .csv file.");
+                alert("ไฟล์ที่เลือกไม่ใช่ไฟล์ .xlsx หรือ .csv กรุณาเลือกไฟล์ที่ถูกต้องเท่านั้น");
+            }
+        });
+
+        // Event Listeners for filters
+        areaFilter.addEventListener("change", () => renderCards(currentActivePage));
+        paymentFilter.addEventListener("change", () => renderCards(currentActivePage));
+        deliveryDateFilter.addEventListener("change", () => renderCards(currentActivePage));
+
+        function clearFilters() {
+            areaFilter.value = "all";
+            paymentFilter.value = "all";
+            deliveryDateFilter.value = "";
+            renderCards(currentActivePage);
+        }
+
+        function parseDate(dateString) {
+            if (!dateString) return null;
+            const parts = dateString.split('/');
+            if (parts.length === 3) {
+                const day = parseInt(parts[0], 10);
+                const month = parseInt(parts[1], 10) - 1;
+                const year = parseInt(parts[2], 10);
+                return new Date(year, month, day);
+            }
+            return null;
+        }
+
+        function isDateInRange(dateToCheck, rangeString) {
+            if (!rangeString || rangeString.trim() === '-') return false;
+            const dates = rangeString.split(' - ').map(d => parseDate(d));
+            const startDate = dates[0];
+            const endDate = dates.length > 1 ? dates[1] : dates[0];
+            if (startDate && endDate) {
+                startDate.setHours(0, 0, 0, 0);
+                endDate.setHours(0, 0, 0, 0);
+                dateToCheck.setHours(0, 0, 0, 0);
+                return dateToCheck >= startDate && dateToCheck <= endDate;
+            }
+            return false;
+        }
+
+        function handleFile(file) {
+            const reader = new FileReader();
+            reader.onload = e => {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: "array" });
+                    const sheetName = workbook.SheetNames[0];
+                    const sheet = workbook.Sheets[sheetName];
+                    const json = XLSX.utils.sheet_to_json(sheet, { defval: "" });
+
+                    if (json.length === 0) {
+                        alert("ไฟล์ Excel/CSV ว่างเปล่าหรือไม่พบข้อมูล กรุณาตรวจสอบไฟล์ของคุณ");
+                        fullData = [];
+                        groupedOrders = {};
+                        processedDocuments = {};
+                        localStorage.setItem('processedDocuments', JSON.stringify(processedDocuments));
+                        showPage(currentActivePage); // Re-render current page
+                        return;
+                    }
+
+                    fullData = json.map(row => {
+                        const zip = String(row["รหัสไปรษณีย์"] || "").trim();
+                        const pay = String(row["สถานะจ่ายเงินลูกค้า"] || "").trim();
+                        return {
+                            ...row,
+                            __zipcode: zip,
+                            __payment: pay === "เครดิต" ? "เครดิต" : "เงินสด",
+                            __area: getArea(zip),
+                            assignedSlot: null
+                        };
+                    });
+
+                    groupedOrders = groupOrdersByOrderNumber(fullData);
+                    showPage(currentActivePage); // Re-render current page to apply new data
+                } catch (error) {
+                    console.error("Error processing Excel/CSV file:", error);
+                    alert("เกิดข้อผิดพลาดในการประมวลผลไฟล์ กรุณาตรวจสอบรูปแบบไฟล์และลองอีกครั้ง");
+                }
+            };
+            reader.onerror = (error) => {
+                console.error("FileReader error:", error);
+                alert("ไม่สามารถอ่านไฟล์ได้ กรุณาลองใหม่อีกครั้ง");
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function getArea(zip) {
+            if (bangkokZip.includes(zip)) return "กรุงเทพ";
+            if (metroZip.includes(zip)) return "ปริมณฑล";
+            if (zip && zip.length === 5 && !bangkokZip.includes(zip) && !metroZip.includes(zip)) {
+                return "ต่างจังหวัด";
+            }
+            return "ไม่ระบุ";
+        }
+
+        function groupOrdersByOrderNumber(data) {
+            const grouped = {};
+            data.forEach(row => {
+                const orderNumber = String(row["เลขที่ Order"] || "").trim();
+                if (orderNumber) {
+                    if (!grouped[orderNumber]) {
+                        grouped[orderNumber] = {
+                            orderNumber: orderNumber,
+                            customerName: String(row["ชื่อผู้สั่ง"] || "").trim(),
+                            shopName: String(row["ชื่อร้าน"] || "").trim(),
+                            paymentStatus: row.__payment,
+                            area: row.__area,
+                            expectedDeliveryDate: String(row["วันที่คาดว่าจะจัดส่ง"] || "").trim(),
+                            orderLink: String(row["Order Link"] || "").trim(),
+                            customerRequiredDate: String(row["วันที่ลูกค้าต้องการ"] || "").trim(),
+                            deliveryStatus: String(row["สถานะจัดส่ง"] || "").trim(),
+                            accountNote: String(row["หมายเหตุบัญชี"] || "").trim(),
+                            address: String(row["ที่อยู่"] || "").trim(),
+                            phone: String(row["เบอร์โทรศัพท์"] || "").trim(),
+                            altPhone: String(row["เบอร์โทรสำรอง"] || "").trim(),
+                            postcode: String(row["รหัสไปรษณีย์"] || "").trim(),
+                            googleMap: String(row["Google Map"] || "").trim(), // Added Google Map data
+                            items: [],
+                            assignedSlot: null
+                        };
+                    }
+                    grouped[orderNumber].items.push(row);
+                }
+            });
+            return grouped;
+        }
+
+        function createOrderCardElement(order, isDraggable = true) {
+            const card = document.createElement("div");
+            card.className = "order-card";
+            card.draggable = isDraggable;
+            card.dataset.orderNumber = order.orderNumber;
+
+            card.innerHTML = `
+                <h3 class="text-blue-700">เลขที่ออเดอร์: ${order.orderNumber}</h3>
+                <p>ชื่อผู้สั่ง: ${order.customerName}</p>
+                <p class="text-sm text-gray-500 mt-2">พื้นที่: ${order.area} | เอกสาร: ${order.paymentStatus}</p>
+                ${order.expectedDeliveryDate && order.expectedDeliveryDate.trim() !== '-' ? `<p class="text-sm text-gray-500">จัดส่ง: ${order.expectedDeliveryDate}</p>` : ''}
+            `;
+            card.onclick = () => openModal('orderModal', order); 
+
+            if (isDraggable) {
+                card.addEventListener('dragstart', (e) => {
+                    e.dataTransfer.setData('text/plain', order.orderNumber);
+                    e.currentTarget.classList.add('opacity-50');
+                });
+                card.addEventListener('dragend', (e) => {
+                    e.currentTarget.classList.remove('opacity-50');
+                });
+            } else {
+                card.classList.add('cursor-default');
+            }
+            return card;
+        }
+
+        function updateCardCount(containerId, count) {
+            const countElement = document.getElementById(`${containerId}-card-count`);
+            if (countElement) {
+                if (count > 0) {
+                    countElement.textContent = `แสดง ${count} รายการ`;
+                } else {
+                    countElement.textContent = '';
+                }
+            }
+        }
+
+        function renderCards(pageId) {
+            const selectedArea = areaFilter.value;
+            const selectedPayment = paymentFilter.value;
+            const selectedDateString = deliveryDateFilter.value;
+            const selectedDate = selectedDateString ? new Date(selectedDateString) : null;
+
+            const containerIdMap = {
+                home: 'cards-container',
+                bkk: 'bkk-cards-container',
+                metro: 'metro-cards-container',
+                upcountry: 'upcountry-cards-container'
+            };
+            const containerToRender = document.getElementById(containerIdMap[pageId]);
+            if (!containerToRender) return;
+
+            containerToRender.innerHTML = '';
+
+            const filteredOrders = Object.values(groupedOrders).filter(order => {
+                const matchesArea = (selectedArea === "all" || order.area === selectedArea);
+                const matchesPayment = (selectedPayment === "all" || order.paymentStatus === selectedPayment);
+                let matchesDate = !selectedDate || isDateInRange(selectedDate, order.expectedDeliveryDate);
+
+                if (pageId === 'bkk' && order.area !== 'กรุงเทพ') return false;
+                if (pageId === 'metro' && order.area !== 'ปริมณฑล') return false;
+                if (pageId === 'upcountry' && order.area !== 'ต่างจังหวัด') return false;
+
+                // Only show unassigned orders in these lists
+                return !order.assignedSlot && matchesArea && matchesPayment && matchesDate;
+            });
+            
+            if (filteredOrders.length === 0) {
+                containerToRender.innerHTML = `<p class="text-center text-gray-500 col-span-full">ไม่พบข้อมูลที่ตรงกับเงื่อนไขการคัดกรอง หรือยังไม่ได้อัปโหลดไฟล์</p>`;
+            } else {
+                filteredOrders.forEach(order => {
+                    const card = createOrderCardElement(order, true);
+                    containerToRender.appendChild(card);
+                });
+            }
+            updateCardCount(pageId, filteredOrders.length);
+        }
+        
+        function renderAllSlots() {
+            const pageIds = ['bkk', 'metro', 'upcountry'];
+            pageIds.forEach(pageId => {
+                const container = document.getElementById(`${pageId}-slots-container`);
+                if (!container) return;
+                container.innerHTML = ''; // Clear existing slots
+
+                for (let i = 1; i <= 7; i++) {
+                    const slotId = `slot-${i}`;
+                    const slotDiv = document.createElement("div");
+                    slotDiv.id = `${pageId}-${slotId}`; // Unique ID per page
+                    slotDiv.className = "drop-target-slot";
+                    slotDiv.dataset.slotId = slotId; // Common ID for logic
+                    slotDiv.innerHTML = `<div class="slot-header">คันที่ ${i}</div><div class="slot-card-container"></div>`;
+                    
+                    slotDiv.addEventListener('dragover', (e) => {
+                        e.preventDefault();
+                        slotDiv.classList.add('dragover-active');
+                    });
+                    slotDiv.addEventListener('dragleave', () => {
+                        slotDiv.classList.remove('dragover-active');
+                    });
+                    slotDiv.addEventListener('drop', (e) => {
+                        e.preventDefault();
+                        slotDiv.classList.remove('dragover-active');
+                        const orderNumber = e.dataTransfer.getData('text/plain');
+                        handleDropInSlot(orderNumber, slotId);
+                    });
+
+                    // Populate cards for this slot
+                    const slotCardContainer = slotDiv.querySelector('.slot-card-container');
+                    Object.values(groupedOrders).forEach(order => {
+                        if (order.assignedSlot === slotId) {
+                            const cardInSlot = createOrderCardElement(order, true);
+                            slotCardContainer.appendChild(cardInSlot);
+                        }
+                    });
+                    container.appendChild(slotDiv);
+                }
+            });
+        }
+
+        function handleDropInSlot(orderNumber, slotId) {
+            const order = groupedOrders[orderNumber];
+            if (!order) return;
+
+            order.assignedSlot = slotId;
+            
+            // Re-render everything to ensure consistency
+            showPage(currentActivePage);
+        }
+
+        function attachMainCardContainerDropListeners() {
+            const mainDropTargets = {
+                'bkk-cards-droptarget': 'bkk',
+                'metro-cards-droptarget': 'metro',
+                'upcountry-cards-droptarget': 'upcountry'
+            };
+
+            for (const [elementId, pageId] of Object.entries(mainDropTargets)) {
+                const container = document.getElementById(elementId);
+                if (container) {
+                    container.addEventListener('dragover', (e) => {
+                        e.preventDefault();
+                        container.classList.add('dragover-active');
+                    });
+                    container.addEventListener('dragleave', () => {
+                        container.classList.remove('dragover-active');
+                    });
+                    container.addEventListener('drop', (e) => {
+                        e.preventDefault();
+                        container.classList.remove('dragover-active');
+                        const orderNumber = e.dataTransfer.getData('text/plain');
+                        const order = groupedOrders[orderNumber];
+                        if (!order || !order.assignedSlot) return;
+
+                        // Unassign the order
+                        order.assignedSlot = null;
+                        
+                        // Re-render everything
+                        showPage(currentActivePage);
+                    });
+                }
+            }
+        }
+
+        function renderCreditSummaryCards() {
+            const creditSummaryCardsContainer = document.getElementById('credit-summary-cards-container');
+            creditSummaryCardsContainer.innerHTML = '';
+            const ordersForCredit = Object.values(groupedOrders).filter(order => order.assignedSlot && order.paymentStatus === 'เครดิต');
+
+            if (ordersForCredit.length === 0) {
+                creditSummaryCardsContainer.innerHTML = `<p class="text-center text-gray-500 col-span-full">ไม่มีออเดอร์ที่ต้องออกเอกสาร หรือยังไม่ได้จัดสรรออเดอร์ลงช่องจัดส่ง</p>`;
+                updateCardCount('credit', 0);
+                return;
+            }
+
+            const creditOrdersGroupedBySlot = {};
+            ordersForCredit.forEach(order => {
+                const slotId = order.assignedSlot;
+                if (!creditOrdersGroupedBySlot[slotId]) creditOrdersGroupedBySlot[slotId] = [];
+                creditOrdersGroupedBySlot[slotId].push(order);
+            });
+
+            const sortedSlotIds = Object.keys(creditOrdersGroupedBySlot).sort((a, b) => {
+                const slotNumA = parseInt(a.split('-').pop());
+                const slotNumB = parseInt(b.split('-').pop());
+                return slotNumA - slotNumB;
+            });
+            
+            updateCardCount('credit', sortedSlotIds.length);
+
+            sortedSlotIds.forEach(slotId => {
+                const ordersInSlot = creditOrdersGroupedBySlot[slotId];
+                const totalCreditOrdersInSlot = ordersInSlot.length;
+                const processedCount = ordersInSlot.filter(order => processedDocuments[order.orderNumber]).length;
+
+                const slotNumberMatch = slotId.match(/slot-(\d+)/);
+                let displaySlotName = `คันที่ ${slotNumberMatch ? slotNumberMatch[1] : 'N/A'}`;
+
+                const card = document.createElement("div");
+                card.className = "credit-summary-card";
+                card.innerHTML = `
+                    <h3 class="text-blue-700">${displaySlotName}</h3>
+                    <p>จำนวนออเดอร์เครดิต: <span class="font-semibold">${totalCreditOrdersInSlot}</span></p>
+                    <p>ออกเอกสารแล้ว: <span class="font-semibold text-green-600">${processedCount}</span> / ${totalCreditOrdersInSlot}</p>
+                `;
+                card.onclick = () => openCreditDetailsModal(slotId, ordersInSlot); 
+                creditSummaryCardsContainer.appendChild(card);
+            });
+        }
+
+        function openCreditDetailsModal(slotId, ordersInSlot) {
+            const creditDetailsModal = document.getElementById('creditDetailsModal');
+            const creditModalTitle = document.getElementById('credit-modal-title');
+            const creditModalBody = document.getElementById('credit-modal-body');
+
+            const slotNumberMatch = slotId.match(/slot-(\d+)/);
+            let displaySlotName = `รายละเอียดเอกสารออเดอร์ คันที่ ${slotNumberMatch ? slotNumberMatch[1] : 'N/A'}`;
+            creditModalTitle.textContent = displaySlotName;
+            
+            let tableHtml = `<table class="summary-table"><thead><tr>`;
+            const headers = ["", "เลขที่ Order", "ชื่อผู้สั่ง", "ชื่อร้าน", "รายการสินค้า", "หมายเหตุบัญชี", "Order Link"];
+            headers.forEach(header => tableHtml += `<th>${header}</th>`);
+            tableHtml += `</tr></thead><tbody>`;
+
+            ordersInSlot.forEach(order => {
+                const isProcessed = processedDocuments[order.orderNumber] || false;
+                const rowClass = isProcessed ? 'processed-document' : '';
+
+                let productListContent = '';
+                const savedSelectedProducts = getSavedSelectedProducts(order.orderNumber);
+                 Object.entries(savedSelectedProducts).forEach(([productName, details]) => {
+                     if (details.selected) {
+                        productListContent += `<div>${productName} (${details.quantity})</div>`;
+                     }
+                 });
+                if(productListContent === '') productListContent = 'ยังไม่ได้เลือกสินค้า';
+
+                tableHtml += `<tr class="${rowClass}" data-order-number="${order.orderNumber}">`;
+                tableHtml += `<td><input type="checkbox" class="form-checkbox h-5 w-5 text-green-600" ${isProcessed ? 'checked' : ''} onchange="toggleProcessedStatus(this, '${order.orderNumber}')"></td>`;
+                tableHtml += `<td>${order.orderNumber}</td>`;
+                tableHtml += `<td>${order.customerName}</td>`;
+                tableHtml += `<td>${order.shopName}</td>`;
+                tableHtml += `<td class="item-list-cell">${productListContent}</td>`;
+                tableHtml += `<td>${order.accountNote}</td>`;
+                tableHtml += `<td>${order.orderLink ? `<a href="${order.orderLink}" target="_blank" class="text-blue-600 hover:underline">Link</a>` : ''}</td>`;
+                tableHtml += `</tr>`;
+            });
+
+            tableHtml += `</tbody></table>`;
+            creditModalBody.innerHTML = tableHtml;
+            creditDetailsModal.style.display = "flex";
+        }
+
+        function renderDeliverySummaryCards() {
+            const deliverySummaryCardsContainer = document.getElementById('delivery-summary-cards-container');
+            deliverySummaryCardsContainer.innerHTML = '';
+            const assignedOrders = Object.values(groupedOrders).filter(order => order.assignedSlot != null);
+
+            if (assignedOrders.length === 0) {
+                deliverySummaryCardsContainer.innerHTML = `<p class="text-center text-gray-500 col-span-full">ไม่มีออเดอร์ที่ต้องจัดส่ง หรือยังไม่ได้จัดสรรออเดอร์ลงช่องจัดส่ง</p>`;
+                updateCardCount('delivery', 0);
+                return;
+            }
+
+            const deliveryOrdersGroupedBySlot = {};
+            assignedOrders.forEach(order => {
+                const slotId = order.assignedSlot;
+                if (!deliveryOrdersGroupedBySlot[slotId]) deliveryOrdersGroupedBySlot[slotId] = [];
+                deliveryOrdersGroupedBySlot[slotId].push(order);
+            });
+
+            const sortedSlotIds = Object.keys(deliveryOrdersGroupedBySlot).sort((a, b) => {
+                const slotNumA = parseInt(a.split('-').pop());
+                const slotNumB = parseInt(b.split('-').pop());
+                return slotNumA - slotNumB;
+            });
+            
+            updateCardCount('delivery', sortedSlotIds.length);
+
+            sortedSlotIds.forEach(slotId => {
+                const ordersInSlot = deliveryOrdersGroupedBySlot[slotId];
+                const totalOrdersInSlot = ordersInSlot.length;
+                const slotNumberMatch = slotId.match(/slot-(\d+)/);
+                let displaySlotName = `คันที่ ${slotNumberMatch ? slotNumberMatch[1] : 'N/A'}`;
+
+                const card = document.createElement("div");
+                card.className = "credit-summary-card";
+                card.innerHTML = `
+                    <h3 class="text-blue-700">${displaySlotName}</h3>
+                    <p>จำนวนออเดอร์ที่อยู่ด้านใน: <span class="font-semibold">${totalOrdersInSlot}</span></p>
+                `;
+                card.onclick = () => openDeliveryDetailsModal(slotId, ordersInSlot); 
+                deliverySummaryCardsContainer.appendChild(card);
+            });
+        }
+        
+        function openDeliveryDetailsModal(slotId, ordersInSlot) {
+            const deliveryDetailsModal = document.getElementById('deliveryDetailsModal');
+            const deliveryModalTitle = document.getElementById('delivery-modal-title');
+            const deliveryModalBody = document.getElementById('delivery-modal-body');
+            currentOrdersInDeliveryModal = ordersInSlot;
+
+            const slotNumberMatch = slotId.match(/slot-(\d+)/);
+            let displaySlotName = `รายละเอียดการจัดส่ง คันที่ ${slotNumberMatch ? slotNumberMatch[1] : 'N/A'}`;
+            deliveryModalTitle.textContent = displaySlotName;
+            
+            let detailsHtml = '';
+            ordersInSlot.forEach((order, index) => {
+                const savedSelectedProducts = getSavedSelectedProducts(order.orderNumber);
+                let totalSelectedQuantity = 0;
+                let productListText = '';
+                
+                Object.entries(savedSelectedProducts).forEach(([productName, details], i) => {
+                    if (details.selected) {
+                        const qty = parseInt(String(details.quantity).replace(/,/g, ''), 10);
+                        if (!isNaN(qty)) totalSelectedQuantity += qty;
+                        productListText += `${i + 1}. ${productName} (${details.quantity})\n`;
+                    }
+                });
+                
+                if (productListText === '') {
+                    productListText = 'ยังไม่ได้เลือกรายการสินค้า';
+                }
+
+                const savedMap = localStorage.getItem(`map_data_${order.orderNumber}`) || order.googleMap;
+                const savedNote = localStorage.getItem(`note_data_${order.orderNumber}`) || '';
+                const savedDropPoint = localStorage.getItem(`droppoint_data_${order.orderNumber}`) || (index + 1);
+                const savedQuantity = localStorage.getItem(`quantity_data_${order.orderNumber}`) || totalSelectedQuantity;
+
+                detailsHtml += `
+                    <div class="mb-6 p-4 border border-gray-200 rounded-lg bg-gray-50">
+                        <p><strong>จุดที่:</strong> ${savedDropPoint}</p>
+                        <p><strong>จำนวน:</strong> <input type="text" value="${savedQuantity}" class="w-20 p-1 border rounded" oninput="saveOrderData('${order.orderNumber}', 'quantity', this.value)"> ชิ้น</p>
+                        <p><strong>ออกบิล:</strong> ${order.paymentStatus === 'เครดิต' ? 'POD' : '-'}</p>
+                        <p><strong>order:</strong> ${order.orderLink ? `<a href="${order.orderLink}" target="_blank" class="text-blue-600 hover:underline">${order.orderNumber}</a>` : order.orderNumber}</p>
+                        <p><strong>ชื่อร้าน:</strong> ${order.shopName}</p>
+                        <p><strong>ที่อยู่:</strong> ${order.address} ${order.postcode}</p>
+                        <p><strong>เบอร์โทรศัพท์:</strong> ${order.phone}</p>
+                        <p><strong>เบอร์โทรสำรอง:</strong> ${order.altPhone || '-'}</p>
+                        
+                        <div class="mt-2">
+                            <p><strong>MAP:</strong></p>
+                            <textarea class="w-full p-2 border border-gray-300 rounded-md mt-1" rows="2" placeholder="ใส่ลิงค์ Google Map หรือหมายเหตุแผนที่" oninput="saveOrderData('${order.orderNumber}', 'map', this.value)">${savedMap}</textarea>
+                        </div>
+
+                        <div class="mt-2">
+                            <p><strong>รายการสินค้า (ที่เลือก):</strong></p>
+                            <textarea readonly class="w-full p-2 border border-gray-300 rounded-md mt-1 bg-gray-100 text-sm" rows="4">${productListText.trim()}</textarea>
+                        </div>
+
+                        <div class="mt-2">
+                            <p><strong>หมายเหตุ:</strong></p>
+                            <textarea class="w-full p-2 border border-gray-300 rounded-md mt-1" rows="2" placeholder="เพิ่มหมายเหตุสำหรับออเดอร์นี้" oninput="saveOrderData('${order.orderNumber}', 'note', this.value)">${savedNote}</textarea>
+                        </div>
+                    </div>
+                `;
+            });
+
+            deliveryModalBody.innerHTML = detailsHtml;
+            deliveryDetailsModal.style.display = "flex";
+        }
+
+        function copyDeliveryDetails() {
+            if (!currentOrdersInDeliveryModal || currentOrdersInDeliveryModal.length === 0) {
+                alert("ไม่มีข้อมูลออเดอร์ให้คัดลอก");
+                return;
+            }
+
+            let textToCopyArray = [];
+            currentOrdersInDeliveryModal.forEach((order, index) => {
+                 const savedDropPoint = localStorage.getItem(`droppoint_data_${order.orderNumber}`) || (index + 1);
+
+                let orderTextLines = [];
+                orderTextLines.push(`จุดที่ : ${savedDropPoint}`);
+                
+                const savedSelectedProducts = getSavedSelectedProducts(order.orderNumber);
+                let totalSelectedQuantity = 0;
+                let productListText = '';
+                
+                Object.entries(savedSelectedProducts).forEach(([productName, details], i) => {
+                    if (details.selected) {
+                        const qty = parseInt(String(details.quantity).replace(/,/g, ''), 10);
+                        if (!isNaN(qty)) totalSelectedQuantity += qty;
+                        productListText += `${i + 1}. ${productName} (${details.quantity})\n`;
+                    }
+                });
+                
+                const savedQuantity = localStorage.getItem(`quantity_data_${order.orderNumber}`) || totalSelectedQuantity;
+
+                orderTextLines.push(`จำนวน : ${savedQuantity} ชิ้น`);
+                orderTextLines.push(`ออกบิล : ${order.paymentStatus === 'เครดิต' ? 'POD' : '-'}`);
+                orderTextLines.push(`order : ${order.orderLink || order.orderNumber}`);
+                orderTextLines.push(`ชื่อร้าน : ${order.shopName}`);
+                orderTextLines.push(`ที่อยู่ : ${order.address} ${order.postcode}`);
+                orderTextLines.push(`เบอร์โทรศัพท์ : ${order.phone}`);
+                orderTextLines.push(`เบอร์โทรสำรอง : ${order.altPhone || '-'}`);
+                
+                const mapData = localStorage.getItem(`map_data_${order.orderNumber}`) || order.googleMap;
+                const noteData = localStorage.getItem(`note_data_${order.orderNumber}`) || '';
+
+                orderTextLines.push(`MAP : ${mapData}`);
+                orderTextLines.push(`รายการสินค้า :\n${productListText.trim()}`);
+                orderTextLines.push(`หมายเหตุ : ${noteData}`);
+
+                textToCopyArray.push(orderTextLines.join('\n'));
+            });
+
+            const finalCopiedText = textToCopyArray.join('\n_______________________\n');
+
+            navigator.clipboard.writeText(finalCopiedText).then(() => {
+                alert('คัดลอกข้อมูลเรียบร้อยแล้ว!');
+            }).catch(err => {
+                console.error('Failed to copy text: ', err);
+                alert('ไม่สามารถคัดลอกข้อมูลได้');
+            });
+        }
+        
+        function getSavedSelectedProducts(orderNumber) {
+            let savedData = {};
+            try {
+                const storedValue = localStorage.getItem(`selected_products_${orderNumber}`);
+                if (storedValue) {
+                    savedData = JSON.parse(storedValue);
+                }
+            } catch (e) {
+                console.error("Could not parse selected products from localStorage", e);
+            }
+
+            const order = groupedOrders[orderNumber];
+            if(order && order.items) {
+                const uniqueProducts = {};
+                order.items.forEach(item => {
+                    const productName = String(item["ชื่อสินค้า"] || "").trim();
+                    if (productName) {
+                        uniqueProducts[productName] = String(item["จำนวนค้างส่ง"] || "0").trim();
+                    }
+                });
+
+                Object.keys(uniqueProducts).forEach(productName => {
+                    if (!savedData[productName]) {
+                        savedData[productName] = {
+                            selected: false,
+                            quantity: uniqueProducts[productName]
+                        };
+                    } else {
+                        // อัปเดต quantity จากข้อมูลใหม่หากยังไม่ได้ตั้งค่า
+                        if (!savedData[productName].quantity) {
+                            savedData[productName].quantity = uniqueProducts[productName];
+                        }
+                    }
+                });
+            }
+            return savedData;
+        }
+
+        function saveSelectedProduct(orderNumber, productName, isSelected, quantity) {
+            if (!orderNumber || !productName) return;
+            
+            let savedData = getSavedSelectedProducts(orderNumber);
+            if (!savedData[productName]) {
+                savedData[productName] = {};
+            }
+            savedData[productName].selected = isSelected;
+            savedData[productName].quantity = quantity;
+            
+            // บันทึกลง localStorage ทันที
+            try {
+                localStorage.setItem(`selected_products_${orderNumber}`, JSON.stringify(savedData));
+                console.log(`Saved product data for ${orderNumber}:`, savedData[productName]);
+            } catch (e) {
+                console.error("Could not save selected products to localStorage:", e);
+            }
+        }
+        
+        function toggleAllProducts(orderNumber, select) {
+            const productContainer = document.getElementById(`product-list-${orderNumber}`);
+            if (!productContainer) return;
+
+            const checkboxes = productContainer.querySelectorAll('input[type="checkbox"]');
+            const quantityInputs = productContainer.querySelectorAll('input[type="text"]');
+            const currentProductData = getSavedSelectedProducts(orderNumber);
+
+            checkboxes.forEach((checkbox, index) => {
+                checkbox.checked = select;
+                const productName = checkbox.dataset.productName;
+                const quantityInput = quantityInputs[index];
+                
+                if (productName && currentProductData[productName] && quantityInput) {
+                    currentProductData[productName].selected = select;
+                    currentProductData[productName].quantity = quantityInput.value;
+                    
+                    // บันทึกทีละรายการ
+                    saveSelectedProduct(orderNumber, productName, select, quantityInput.value);
+                }
+            });
+        }
+
+
+        function toggleProcessedStatus(checkbox, orderNumber) {
+            const row = checkbox.closest('tr');
+            if (checkbox.checked) {
+                row.classList.add('processed-document');
+                processedDocuments[orderNumber] = true;
+            } else {
+                row.classList.remove('processed-document');
+                delete processedDocuments[orderNumber];
+            }
+            localStorage.setItem('processedDocuments', JSON.stringify(processedDocuments));
+            renderCreditSummaryCards();
+        }
+
+        function closeModal(modalId) {
+            document.getElementById(modalId).style.display = "none";
+        }
+
+        window.onclick = function(event) {
+            if (event.target.classList.contains('modal')) {
+                event.target.style.display = "none";
+            }
+        }
+
+        let currentActivePage = 'home';
+
+        function saveOrderData(orderNumber, field, value) {
+            if (!orderNumber || !field) return;
+            try {
+                const key = `${field}_data_${orderNumber}`;
+                localStorage.setItem(key, value);
+                console.log(`Saved ${field} for order ${orderNumber}:`, value);
+            } catch (e) {
+                console.error("Could not save to localStorage:", e);
+            }
+        }
+        
+        function openModal(modalId, order) {
+            const modal = document.getElementById(modalId);
+            const modalTitle = document.getElementById("modal-order-number");
+            const modalBody = document.getElementById("modal-body");
+
+            modalTitle.textContent = `รายละเอียดออเดอร์: ${order.orderNumber}`;
+            
+            const savedSelectedProducts = getSavedSelectedProducts(order.orderNumber);
+            let productChecklistHtml = '';
+            if (order.items && Array.isArray(order.items)) {
+                const uniqueProducts = {};
+                order.items.forEach(item => {
+                     const productName = String(item["ชื่อสินค้า"] || "").trim();
+                     const qty = String(item["จำนวนค้างส่ง"] || "0").trim();
+                     if(productName && !uniqueProducts[productName]) {
+                         uniqueProducts[productName] = qty;
+                     }
+                });
+
+                Object.entries(uniqueProducts).forEach(([productName, qty]) => {
+                     const productState = savedSelectedProducts[productName] || { selected: false, quantity: qty };
+                     const safeProductName = productName.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+                     productChecklistHtml += `
+                        <div class="product-item">
+                            <input type="checkbox" data-product-name="${safeProductName}" class="mr-3 h-5 w-5 product-checkbox" 
+                                ${productState.selected ? 'checked' : ''}
+                                onchange="saveSelectedProduct('${order.orderNumber}', '${safeProductName}', this.checked, this.nextElementSibling.nextElementSibling.value)">
+                            <label class="flex-grow cursor-pointer" onclick="this.previousElementSibling.click()">${productName}</label>
+                            <input type="text" value="${productState.quantity}" class="p-1 border rounded w-20 text-center"
+                                onchange="saveSelectedProduct('${order.orderNumber}', '${safeProductName}', this.previousElementSibling.previousElementSibling.checked, this.value)"
+                                oninput="saveSelectedProduct('${order.orderNumber}', '${safeProductName}', this.previousElementSibling.previousElementSibling.checked, this.value)">
+                        </div>
+                     `;
+                });
+            }
+            
+            const savedMap = localStorage.getItem(`map_data_${order.orderNumber}`) || order.googleMap;
+            const savedNote = localStorage.getItem(`note_data_${order.orderNumber}`) || '';
+
+            modalBody.innerHTML = `
+                <p><strong>ชื่อผู้สั่ง:</strong> ${order.customerName}</p>
+                <p><strong>ชื่อร้าน:</strong> ${order.shopName}</p>
+                <p><strong>ที่อยู่:</strong> ${order.address} ${order.postcode}</p>
+                <p><strong>เบอร์โทร:</strong> ${order.phone}</p>
+                <p><strong>เบอร์โทรสำรอง:</strong> ${order.altPhone || '-'}</p>
+                <p><strong>การชำระเงิน:</strong> ${order.paymentStatus}</p>
+                <p><strong>วันที่จัดส่ง (คาดการณ์):</strong> ${order.expectedDeliveryDate}</p>
+                <p><strong>สถานะจัดส่ง:</strong> ${order.deliveryStatus}</p>
+                ${order.orderLink ? `<p><strong>ลิงค์ Order:</strong> <a href="${order.orderLink}" target="_blank" class="text-blue-600 underline">เปิดลิงค์</a></p>` : ''}
+
+                <div class="product-list">
+                    <h3>รายการสินค้า (เลือกเพื่อจัดส่ง)</h3>
+                    <div class="flex gap-2 mb-3">
+                        <button onclick="toggleAllProducts('${order.orderNumber}', true)" class="px-3 py-1 bg-blue-500 text-white text-sm rounded hover:bg-blue-600">Select All</button>
+                        <button onclick="toggleAllProducts('${order.orderNumber}', false)" class="px-3 py-1 bg-gray-500 text-white text-sm rounded hover:bg-gray-600">Unselect All</button>
+                    </div>
+                    <div id="product-list-${order.orderNumber}">
+                        ${productChecklistHtml || '<p>ไม่พบรายการสินค้า</p>'}
+                    </div>
+                </div>
+
+                <div class="mt-4">
+                    <p class="font-semibold">MAP:</p>
+                    <textarea
+                        class="w-full p-2 mt-1 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                        rows="2"
+                        placeholder="ใส่ลิงค์ Google Map หรือข้อมูลแผนที่"
+                        oninput="saveOrderData('${order.orderNumber}', 'map', this.value)"
+                    >${savedMap}</textarea>
+                </div>
+
+                <div class="mt-4">
+                    <p class="font-semibold">หมายเหตุ:</p>
+                    <textarea
+                        class="w-full p-2 mt-1 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                        rows="3"
+                        placeholder="เพิ่มหมายเหตุสำหรับออเดอร์นี้"
+                        oninput="saveOrderData('${order.orderNumber}', 'note', this.value)"
+                    >${savedNote}</textarea>
+                </div>
+            `;
+
+            modal.style.display = "flex";
+        }
+        
+        // --- Picking List Functions ---
+        
+        function renderPickingListButtons() {
+            const container = document.getElementById('picking-list-container');
+            container.innerHTML = '';
+            
+            const assignedOrders = Object.values(groupedOrders).filter(o => o.assignedSlot);
+            if(assignedOrders.length === 0) {
+                 container.innerHTML = `<p class="text-gray-600">ยังไม่มีข้อมูลให้ดาวน์โหลด กรุณาจัดสรรออเดอร์ลงในรถก่อน</p>`;
+                 return;
+            }
+            
+            const ordersBySlot = {};
+            assignedOrders.forEach(order => {
+                if(!ordersBySlot[order.assignedSlot]) ordersBySlot[order.assignedSlot] = [];
+                ordersBySlot[order.assignedSlot].push(order);
+            });
+            
+            const sortedSlotIds = Object.keys(ordersBySlot).sort((a, b) => a.localeCompare(b, undefined, {numeric: true}));
+            
+            const buttonContainer = document.createElement('div');
+            buttonContainer.className = 'flex flex-wrap gap-4';
+            
+            sortedSlotIds.forEach(slotId => {
+                const slotNum = slotId.split('-')[1];
+                const button = document.createElement('button');
+                button.className = 'px-4 py-2 bg-green-600 text-white rounded-md shadow-sm hover:bg-green-700';
+                button.textContent = `ดาวน์โหลด PDF คันที่ ${slotNum}`;
+                button.onclick = () => generatePdfForSlot(slotId, ordersBySlot[slotId]);
+                buttonContainer.appendChild(button);
+            });
+            container.appendChild(buttonContainer);
+            
+            const xlsxButton = document.createElement('button');
+            xlsxButton.className = 'mt-6 px-6 py-3 bg-blue-600 text-white font-semibold rounded-md shadow-lg hover:bg-blue-700';
+            xlsxButton.textContent = 'ดาวน์โหลดข้อมูลทั้งหมดเป็น XLSX';
+            xlsxButton.onclick = generateXlsx;
+            container.appendChild(xlsxButton);
+        }
+        
+        function generatePdfForSlot(slotId, ordersInSlot) {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF({
+                orientation: 'portrait',
+                unit: 'mm',
+                format: 'a5'
+            });
+
+            const slotNum = slotId.split('-')[1];
+
+            ordersInSlot.forEach((order, index) => {
+                if (index > 0) {
+                    doc.addPage();
+                }
+
+                doc.setFontSize(16);
+                doc.text(`Picking List - คันที่ ${slotNum}`, 10, 15);
+                
+                doc.setFontSize(12);
+                const dropPoint = localStorage.getItem(`droppoint_data_${order.orderNumber}`) || (index + 1);
+                doc.text(`จุดที่: ${dropPoint}`, 10, 25);
+                
+                doc.autoTable({
+                    startY: 30,
+                    head: [['หัวข้อ', 'รายละเอียด']],
+                    body: [
+                        ['Order', order.orderNumber],
+                        ['ชื่อร้าน', order.shopName],
+                        ['ที่อยู่', doc.splitTextToSize(`${order.address} ${order.postcode}`, 100)],
+                        ['เบอร์โทร', order.phone],
+                        ['ออกบิล', order.paymentStatus === 'เครดิต' ? 'POD' : '-'],
+                        ['MAP', doc.splitTextToSize(localStorage.getItem(`map_data_${order.orderNumber}`) || order.googleMap, 100)],
+                        ['หมายเหตุ', doc.splitTextToSize(localStorage.getItem(`note_data_${order.orderNumber}`) || '-', 100)]
+                    ],
+                    theme: 'grid'
+                });
+
+                const lastY = doc.autoTable.previous.finalY;
+                
+                const selectedProducts = getSavedSelectedProducts(order.orderNumber);
+                const productBody = Object.entries(selectedProducts)
+                    .filter(([name, details]) => details.selected)
+                    .map(([name, details]) => [name, details.quantity]);
+
+                doc.autoTable({
+                    startY: lastY + 5,
+                    head: [['รายการสินค้า', 'จำนวน']],
+                    body: productBody,
+                    theme: 'grid'
+                });
+            });
+
+            doc.save(`PickingList_คันที่_${slotNum}.pdf`);
+        }
+
+        function generateXlsx() {
+             const assignedOrders = Object.values(groupedOrders).filter(o => o.assignedSlot);
+             if (assignedOrders.length === 0) {
+                 alert("ไม่มีข้อมูลสำหรับสร้างไฟล์ XLSX");
+                 return;
+             }
+             
+             const dataForExport = [];
+             
+             assignedOrders.forEach((order, index) => {
+                const slotNum = order.assignedSlot.split('-')[1];
+                const dropPoint = localStorage.getItem(`droppoint_data_${order.orderNumber}`) || (index + 1);
+                
+                const selectedProducts = getSavedSelectedProducts(order.orderNumber);
+                let productListArray = [];
+                let totalQty = 0;
+                
+                 Object.entries(selectedProducts).forEach(([name, details]) => {
+                    if (details.selected) {
+                        productListArray.push(`${name} (${details.quantity})`);
+                        const qty = parseInt(details.quantity) || 0;
+                        totalQty += qty;
+                    }
+                });
+                
+                const savedQuantity = localStorage.getItem(`quantity_data_${order.orderNumber}`) || totalQty;
+                const productListText = productListArray.join('\n'); // แยกรายการเป็นบรรทัดใหม่
+
+                 dataForExport.push({
+                     'คันที่': slotNum,
+                     'จุดที่': dropPoint,
+                     'จำนวน': savedQuantity,
+                     'ออกบิล': order.paymentStatus === 'เครดิต' ? 'POD' : '-',
+                     'order': order.orderNumber,
+                     'ชื่อร้าน': order.shopName,
+                     'ที่อยู่': `${order.address} ${order.postcode}`,
+                     'รายการสินค้า': productListText, // ใช้ข้อมูลที่แยกบรรทัดแล้ว
+                     'หมายเหตุ': localStorage.getItem(`note_data_${order.orderNumber}`) || ''
+                 });
+             });
+             
+             const worksheet = XLSX.utils.json_to_sheet(dataForExport);
+             const workbook = XLSX.utils.book_new();
+             XLSX.utils.book_append_sheet(workbook, worksheet, "สรุปการจัดส่ง");
+             
+             XLSX.writeFile(workbook, "สรุปข้อมูลจัดส่ง.xlsx");
+        }
+
+        function showPage(pageId) {
+            document.querySelectorAll('.page').forEach(p => p.classList.add('hidden'));
+            document.getElementById(pageId).classList.remove('hidden');
+            document.querySelectorAll('.sidebar a').forEach(link => link.classList.remove('active'));
+            document.getElementById(`nav-${pageId}`).classList.add('active');
+            currentActivePage = pageId;
+
+            // Always re-render everything that depends on groupedOrders
+            renderCards(pageId);
+            renderAllSlots();
+            renderCreditSummaryCards();
+            renderDeliverySummaryCards();
+            renderPickingListButtons();
+        }
+        
+        // Initial setup on load
+        document.addEventListener('DOMContentLoaded', function() {
+            attachMainCardContainerDropListeners();
+            showPage("home");
+        });
+        
+        // Fallback if DOMContentLoaded already fired
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', function() {
+                attachMainCardContainerDropListeners();
+                showPage("home");
+            });
+        } else {
+            attachMainCardContainerDropListeners();
+            showPage("home");
+        }
+
+    </script>
+</body>
+</html>
